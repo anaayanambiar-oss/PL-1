@@ -4,6 +4,7 @@ import { useState } from "react";
 import DashboardNav   from "@/components/dashboard/DashboardNav";
 import CityNameEditor from "./CityNameEditor";
 import TownView       from "./TownView";
+import ItemThumb      from "./ItemThumb";
 import SocietyCatalog from "./SocietyCatalog";
 import CoinIcon       from "@/components/ui/CoinIcon";
 import AssetImage     from "@/components/ui/AssetImage";
@@ -120,7 +121,7 @@ export default function SocietyShell(props: Props) {
           <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl mb-5
                           bg-gradient-to-r from-brand-orange/15 to-brand-blue/10
                           border border-brand-orange/30 animate-fade-up">
-            <AssetImage src={justBuilt.image} fallback={justBuilt.icon} alt={justBuilt.name} size={36} />
+            <ItemThumb item={justBuilt} size={44} />
             <p className="font-bold text-base text-ink">{justBuilt.name} built!</p>
           </div>
         )}

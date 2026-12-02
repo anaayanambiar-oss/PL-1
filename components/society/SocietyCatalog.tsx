@@ -6,7 +6,7 @@
 "use client";
 
 import { SOCIETY_ITEMS, TIERS, buildBlocker, isTierUnlocked, type SocietyItem } from "@/lib/society-config";
-import AssetImage from "@/components/ui/AssetImage";
+import ItemThumb from "./ItemThumb";
 import CoinIcon from "@/components/ui/CoinIcon";
 
 interface Props {
@@ -57,15 +57,23 @@ export default function SocietyCatalog({ ownedCounts, balance, lessonsCompleted,
                 return (
                   <li
                     key={item.id}
-                    className="flex items-center gap-3 px-3.5 py-3 rounded-2xl border border-black/[0.06] bg-white"
+                    className={`group flex items-center gap-3 pl-2 pr-3.5 py-2 rounded-2xl border bg-white
+                                transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card-lg
+                                ${owned > 0 ? "border-green-200/80" : "border-black/[0.06]"}`}
                   >
-                    <AssetImage
-                      src={!unlocked && item.lockedImage ? item.lockedImage : item.image}
-                      fallback={item.icon}
-                      alt={item.name}
-                      size={44}
-                      muted={!unlocked && !item.lockedImage}
-                    />
+                    {/* 3D model on a little sky-and-grass pedestal */}
+                    <div className={`relative flex-shrink-0 w-[68px] h-[68px] rounded-xl overflow-hidden
+                                     ring-1 ring-inset ring-black/[0.05]
+                                     ${unlocked
+                                       ? "bg-[linear-gradient(180deg,#e0f2fe_0%,#f0f9ff_58%,#dcfce7_58%,#bbf7d0_100%)]"
+                                       : "bg-[linear-gradient(180deg,#f1f5f9_0%,#f8fafc_58%,#e2e8f0_58%,#cbd5e1_100%)]"}`}>
+                      <ItemThumb
+                        item={item}
+                        size={68}
+                        muted={!unlocked}
+                        className="transition-transform duration-300 group-hover:scale-110"
+                      />
+                    </div>
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm font-semibold leading-snug ${unlocked ? "text-ink" : "text-mid"}`}>
                         {item.name}

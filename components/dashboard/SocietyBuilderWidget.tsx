@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SOCIETY_ITEMS, nextAffordableItem, isTierUnlocked } from "@/lib/society-config";
 import CoinIcon from "@/components/ui/CoinIcon";
-import AssetImage from "@/components/ui/AssetImage";
+import ItemThumb from "@/components/society/ItemThumb";
 
 interface Props {
   lessonsCompleted: string[];
@@ -56,7 +56,7 @@ export default function SocietyBuilderWidget({ lessonsCompleted, coinBalance, ow
       <div className="flex-1">
         {highlight ? (
           <div className="flex items-center gap-3 px-3.5 py-3 rounded-xl border border-black/[0.06] bg-pale">
-            <AssetImage src={highlight.image} fallback={highlight.icon} alt={highlight.name} size={36} />
+            <ItemThumb item={highlight} size={44} />
             <div className="flex-1 min-w-0">
               <p className="text-xs text-mid font-medium">
                 {next ? "You can build" : "Saving for"}
