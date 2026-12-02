@@ -1,7 +1,8 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import sql from "@/lib/db";
-import { CURRICULUM, TOTAL_LESSONS, getCurrentLevel } from "@/lib/curriculum";
+import { TOTAL_LESSONS, getCurrentLevel } from "@/lib/curriculum";
+import { getCurriculum } from "@/lib/lessons";
 import { getCoinBalance } from "@/lib/coins";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 
@@ -37,10 +38,11 @@ export default async function DashboardPage() {
  }
 
 
- const [coins, itemRows] = await Promise.all([
+ const [coins, itemRows, curriculum] = await Promise.all([
    getCoinBalance(userId),
    sql`SELECT item_id, COUNT(*)::integer AS qty
        FROM society_items WHERE clerk_id = ${userId} GROUP BY item_id`,
+   getCurriculum(), // with admin-edited titles
  ]);
  const ownedCounts: Record<string, number> = Object.fromEntries(
    itemRows.map((r) => [r.item_id as string, Number(r.qty)])
@@ -49,10 +51,11 @@ export default async function DashboardPage() {
 
  // Determine the next lesson to show
  const completed: string[] = profile.lessons_completed ?? [];
- const allLessons = CURRICULUM.flatMap((lvl) => lvl.lessons);
+ const allLessons = curriculum.flatMap((lvl) => lvl.lessons);
  const nextLesson = allLessons.find((l) => !completed.includes(l.id)) ?? null;
  // Derived from completed lessons; users.current_level is never updated.
- const currentLevel = getCurrentLevel(completed);
+ const baseLevel = getCurrentLevel(completed);
+ const currentLevel = curriculum.find((l) => l.id === baseLevel.id) ?? baseLevel;
 
 
  return (

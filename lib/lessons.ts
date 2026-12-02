@@ -8,6 +8,7 @@ import sql from "@/lib/db";
 import { LESSONS } from "@/lib/lesson-content";
 import { CURRICULUM } from "@/lib/curriculum";
 import type { LessonContent, Slide } from "@/lib/lesson-types";
+import type { Level } from "@/lib/types";
 
 interface OverrideRow {
   lesson_id: string;
@@ -78,3 +79,18 @@ export async function getEditedLessonIds(): Promise<Set<string>> {
 }
 
 export { isMissingTable };
+
+/**
+ * The curriculum with admin-edited titles and XP rewards applied, for lesson
+ * lists (admin list, student lesson map, dashboard).
+ */
+export async function getCurriculum(): Promise<Level[]> {
+  const lessons = await getAllLessons();
+  return CURRICULUM.map((level) => ({
+    ...level,
+    lessons: level.lessons.map((l) => {
+      const c = lessons[l.id];
+      return c ? { ...l, title: c.title, xpReward: c.xpReward } : l;
+    }),
+  }));
+}

@@ -1,12 +1,11 @@
 // app/admin/lessons/page.tsx
 import { requireAdmin } from "@/lib/admin-auth";
-import { CURRICULUM } from "@/lib/curriculum";
-import { getAllLessons, getEditedLessonIds } from "@/lib/lessons";
+import { getAllLessons, getCurriculum, getEditedLessonIds } from "@/lib/lessons";
 import Link from "next/link";
 
 export default async function AdminLessonsPage() {
   await requireAdmin();
-  const [LESSONS, edited] = await Promise.all([getAllLessons(), getEditedLessonIds()]);
+  const [LESSONS, edited, CURRICULUM] = await Promise.all([getAllLessons(), getEditedLessonIds(), getCurriculum()]);
 
   return (
     <div className="p-8">
