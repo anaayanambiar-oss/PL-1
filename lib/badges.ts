@@ -4,7 +4,8 @@
 // has to know which badge it might trigger.
 import sql from "@/lib/db";
 import { CURRICULUM } from "@/lib/curriculum";
-import { LESSONS } from "@/lib/lesson-content";
+import { getAllLessons } from "@/lib/lessons";
+import type { LessonContent } from "@/lib/lesson-types";
 import { BADGES } from "@/lib/constants";
 import { BADGE_BONUS, LESSON_REFS, levelLessonIds } from "@/lib/coin-config";
 import { SOCIETY_ITEMS, TIERS } from "@/lib/society-config";
@@ -21,6 +22,7 @@ export interface BadgeState {
   badges:           string[];
   firstTry:         Record<string, boolean>; // slide_id → first_try_correct
   itemCounts:       Record<string, number>;  // item_id → copies owned
+  lessons:          Record<string, LessonContent>; // with admin edits applied
 }
 
 const QUIZ_WHIZ_STREAK        = 5;
@@ -30,19 +32,20 @@ const SOCIETY_ARCHITECT_ITEMS = 10;
 // MCQ slide ids for a set of lessons, or null if any lesson has no content
 // yet or there are no MCQs at all. null means "cannot be aced": an empty
 // set must never count as every-question-correct.
-function mcqIdsFor(lessonIds: string[]): string[] | null {
+function mcqIdsFor(lessonIds: string[], lessons: Record<string, LessonContent>): string[] | null {
   if (lessonIds.length === 0) return null;
   const ids: string[] = [];
   for (const id of lessonIds) {
-    const lesson = LESSONS[id];
+    const lesson = lessons[id];
     if (!lesson) return null;
     ids.push(...lesson.slides.filter((s) => s.type === "mcq").map((s) => s.id));
   }
   return ids.length > 0 ? ids : null;
 }
 
-function acedOnFirstTry(lessonIds: string[], firstTry: Record<string, boolean>): boolean {
-  const ids = mcqIdsFor(lessonIds);
+function acedOnFirstTry(lessonIds: string[], state: BadgeState): boolean {
+  const ids = mcqIdsFor(lessonIds, state.lessons);
+  const { firstTry } = state;
   return ids !== null && ids.every((id) => firstTry[id] === true);
 }
 
@@ -53,7 +56,7 @@ function completedAll(lessonIds: string[], completed: string[]): boolean {
 // Pure rule evaluation: which badges does this state earn? Returns every
 // earned id, including ones already owned.
 export function evaluateBadges(state: BadgeState): string[] {
-  const { lessonsCompleted: done, firstTry, itemCounts } = state;
+  const { lessonsCompleted: done, itemCounts } = state;
   const earned = new Set<string>();
 
   const firstLessonId = CURRICULUM[0]?.lessons[0]?.id;
@@ -62,11 +65,11 @@ export function evaluateBadges(state: BadgeState): string[] {
   if (completedAll(levelLessonIds(2), done))                earned.add("institution-insider");
   if (completedAll(levelLessonIds(3), done))                earned.add("citizen-champion");
   if (state.mcqStreak >= QUIZ_WHIZ_STREAK)                  earned.add("quiz-whiz");
-  if (CURRICULUM.some((lvl) => acedOnFirstTry(levelLessonIds(lvl.number), firstTry)))
+  if (CURRICULUM.some((lvl) => acedOnFirstTry(levelLessonIds(lvl.number), state)))
                                                             earned.add("perfect-scholar");
   if (done.includes(LESSON_REFS.voting))                    earned.add("voting-champion");
   if (done.includes(LESSON_REFS.constitution) &&
-      acedOnFirstTry([LESSON_REFS.constitution], firstTry)) earned.add("constitution-keeper");
+      acedOnFirstTry([LESSON_REFS.constitution], state)) earned.add("constitution-keeper");
 
   const totalItems = Object.values(itemCounts).reduce((a, n) => a + n, 0);
   if (totalItems >= SOCIETY_ARCHITECT_ITEMS)                earned.add("society-architect");
@@ -95,12 +98,13 @@ export function evaluateBadges(state: BadgeState): string[] {
 }
 
 async function loadBadgeState(userId: string): Promise<BadgeState | null> {
-  const [users, mcq, items] = await Promise.all([
+  const [users, mcq, items, lessons] = await Promise.all([
     sql`SELECT lessons_completed, coins_earned, mcq_streak, badges
         FROM users WHERE clerk_id = ${userId} LIMIT 1`,
     sql`SELECT slide_id, first_try_correct FROM mcq_results WHERE clerk_id = ${userId}`,
     sql`SELECT item_id, COUNT(*)::integer AS qty
         FROM society_items WHERE clerk_id = ${userId} GROUP BY item_id`,
+    getAllLessons(),
   ]);
   const u = users[0];
   if (!u) return null;
@@ -111,6 +115,7 @@ async function loadBadgeState(userId: string): Promise<BadgeState | null> {
     badges:           u.badges ?? [],
     firstTry:   Object.fromEntries(mcq.map((r) => [r.slide_id, r.first_try_correct === true])),
     itemCounts: Object.fromEntries(items.map((r) => [r.item_id, Number(r.qty)])),
+    lessons,
   };
 }
 

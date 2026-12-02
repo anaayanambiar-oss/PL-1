@@ -1,11 +1,12 @@
 // app/admin/lessons/page.tsx
 import { requireAdmin } from "@/lib/admin-auth";
 import { CURRICULUM } from "@/lib/curriculum";
-import { LESSONS } from "@/lib/lesson-content";
+import { getAllLessons, getEditedLessonIds } from "@/lib/lessons";
 import Link from "next/link";
 
 export default async function AdminLessonsPage() {
   await requireAdmin();
+  const [LESSONS, edited] = await Promise.all([getAllLessons(), getEditedLessonIds()]);
 
   return (
     <div className="p-8">
@@ -68,6 +69,7 @@ export default async function AdminLessonsPage() {
                         {lesson.id} · +{lesson.xpReward} XP
                         {lesson.badgeId ? " · Badge" : ""}
                         {isBuilt ? ` · ${slideCount} slides` : " · Not yet built"}
+                        {edited.has(lesson.id) ? " · Edited by admin" : ""}
                       </p>
                     </div>
 

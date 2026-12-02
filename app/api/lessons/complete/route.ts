@@ -5,7 +5,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import sql from "@/lib/db";
-import { LESSONS } from "@/lib/lesson-content";
+import { getLesson } from "@/lib/lessons";
 import { getLessonBaseCoins, MCQ_FIRST_TRY_BONUS } from "@/lib/coin-config";
 import { awardBadges } from "@/lib/badges";
 import { getCoinBalance } from "@/lib/coins";
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (!userId) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
     const { lessonId } = await request.json();
-    const lesson = typeof lessonId === "string" ? LESSONS[lessonId] : undefined;
+    const lesson = typeof lessonId === "string" ? await getLesson(lessonId) : undefined;
     const base = lesson ? getLessonBaseCoins(lessonId) : null;
     if (!lesson || base === null) {
       return NextResponse.json({ error: "Unknown lesson" }, { status: 400 });

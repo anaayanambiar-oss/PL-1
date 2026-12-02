@@ -1,7 +1,7 @@
 // app/admin/page.tsx
 import { requireAdmin } from "@/lib/admin-auth";
 import sql from "@/lib/db";
-import { LESSONS } from "@/lib/lesson-content";
+import { getAllLessons } from "@/lib/lessons";
 import Link from "next/link";
 
 export default async function AdminHomePage() {
@@ -20,7 +20,7 @@ export default async function AdminHomePage() {
   const totalStudents  = Number(totalUsersRow[0]?.count  ?? 0);
   const activeStudents = Number(activeUsersRow[0]?.count ?? 0);
   const totalCompletions = Number(completionsRow[0]?.count ?? 0);
-  const totalLessons   = Object.keys(LESSONS).length;
+  const totalLessons   = Object.keys(await getAllLessons()).length;
 
   const stats = [
     { label: "Total Students",      value: totalStudents,    icon: "👥", color: "text-blue-400",   bg: "bg-blue-500/10"   },

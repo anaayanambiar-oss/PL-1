@@ -2,6 +2,7 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import { notFound } from "next/navigation";
 import { LESSONS } from "@/lib/lesson-content";
+import { getLesson, getEditedLessonIds } from "@/lib/lessons";
 import { CURRICULUM } from "@/lib/curriculum";
 import LessonEditor from "@/components/admin/LessonEditor";
 
@@ -13,7 +14,8 @@ export default async function AdminEditLessonPage({ params }: Props) {
   await requireAdmin();
   const { lessonId } = await params;
 
-  const lesson = LESSONS[lessonId];
+  // Load the saved admin edits, not just the built-in content.
+  const [lesson, edited] = await Promise.all([getLesson(lessonId), getEditedLessonIds()]);
   if (!lesson) notFound();
 
   // Find the curriculum entry for this lesson (for metadata)
@@ -34,7 +36,12 @@ export default async function AdminEditLessonPage({ params }: Props) {
         </p>
       </div>
 
-      <LessonEditor lesson={lesson} mode="edit" />
+      <LessonEditor
+        lesson={lesson}
+        mode="edit"
+        edited={edited.has(lessonId)}
+        hasBuiltIn={lessonId in LESSONS}
+      />
     </div>
   );
 }

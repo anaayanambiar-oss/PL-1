@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { redirect, notFound } from "next/navigation";
 import sql from "@/lib/db";
-import { LESSONS } from "@/lib/lesson-content";
+import { getLesson } from "@/lib/lessons";
 import LessonPlayer from "@/components/lesson/LessonPlayer";
 
 interface Props {
@@ -13,7 +13,7 @@ export default async function LessonPage({ params }: Props) {
   if (!userId) redirect("/sign-in");
 
   const { lessonId } = await params;
-  const lesson = LESSONS[lessonId];
+  const lesson = await getLesson(lessonId); // includes admin edits
   if (!lesson) notFound();
 
   // Questions whose first attempt is already recorded (a replay): no coins
@@ -31,13 +31,9 @@ export default async function LessonPage({ params }: Props) {
   );
 }
 
-export async function generateStaticParams() {
-  return Object.keys(LESSONS).map((id) => ({ lessonId: id }));
-}
-
 export async function generateMetadata({ params }: Props) {
   const { lessonId } = await params;
-  const lesson = LESSONS[lessonId];
+  const lesson = await getLesson(lessonId);
   return {
     title: lesson
       ? `${lesson.title} | PoliticaLearn`

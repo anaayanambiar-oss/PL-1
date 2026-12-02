@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import type { LessonContent, Slide, SlideType } from "@/lib/lesson-types";
 import SlideCard from "./SlideCard";
 import AddSlideMenu from "./AddSlideMenu";
@@ -9,9 +10,12 @@ import AddSlideMenu from "./AddSlideMenu";
 interface Props {
   lesson: LessonContent;
   mode:   "edit" | "new";
+  edited?:     boolean; // admin edits are saved for this lesson
+  hasBuiltIn?: boolean; // built-in content exists to reset to
 }
 
-export default function LessonEditor({ lesson, mode }: Props) {
+export default function LessonEditor({ lesson, mode, edited = false, hasBuiltIn = false }: Props) {
+  const router = useRouter();
   const [slides,   setSlides]   = useState<Slide[]>(lesson.slides ?? []);
   const [title,    setTitle]    = useState(lesson.title ?? "");
   const [xp,       setXp]       = useState(lesson.xpReward ?? 50);
@@ -81,7 +85,7 @@ export default function LessonEditor({ lesson, mode }: Props) {
     setSlides(next.map((s, i) => ({ ...s, order: i + 1 })));
   }
 
-  // Save — generates the TypeScript code for lesson-content.ts
+  // Save the whole lesson to the database (table lesson_overrides).
   async function handleSave() {
     setSaving(true);
     setError(null);
@@ -99,14 +103,33 @@ export default function LessonEditor({ lesson, mode }: Props) {
         }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? "Save failed");
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? `Save failed (error ${res.status})`);
       }
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
+      router.refresh(); // update the header and lessons list
     } catch (err: any) {
       setError(err.message);
     } finally {
+      setSaving(false);
+    }
+  }
+
+  // Discard saved edits and go back to the built-in lesson.
+  async function handleReset() {
+    if (!confirm("Discard all saved edits to this lesson and restore the original content?")) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/lessons?lessonId=${encodeURIComponent(lesson.id)}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "Reset failed");
+      }
+      window.location.reload(); // reload so the editor shows the original content
+    } catch (err: any) {
+      setError(err.message);
       setSaving(false);
     }
   }
@@ -218,6 +241,16 @@ export default function LessonEditor({ lesson, mode }: Props) {
           )}
         </div>
         <div className="flex items-center gap-3">
+          {mode === "edit" && edited && hasBuiltIn && (
+            <button
+              onClick={handleReset}
+              disabled={saving}
+              className="px-4 py-2 rounded-xl text-sm text-gray-400 hover:text-red-300
+                         hover:bg-red-500/10 transition-all disabled:opacity-50"
+            >
+              Reset to original
+            </button>
+          )}
           <a
             href={`/lessons/${lesson.id}`}
             target="_blank"

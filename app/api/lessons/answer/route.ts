@@ -5,7 +5,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import sql from "@/lib/db";
-import { LESSONS } from "@/lib/lesson-content";
+import { getLesson } from "@/lib/lessons";
 import { MCQ_FIRST_TRY_BONUS } from "@/lib/coin-config";
 import type { MCQSlide } from "@/lib/lesson-types";
 
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid answer" }, { status: 400 });
     }
 
-    const slide = LESSONS[lessonId]?.slides.find(
+    const slide = (await getLesson(lessonId))?.slides.find(
       (s) => s.id === slideId && s.type === "mcq"
     ) as MCQSlide | undefined;
     const option = slide?.options.find((o) => o.id === optionId);

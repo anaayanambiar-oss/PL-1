@@ -1,67 +1,109 @@
 // app/api/admin/lessons/route.ts
+// Saves (POST) or discards (DELETE) an admin's edits to a lesson. The whole
+// lesson is stored as one row in lesson_overrides; lib/lessons.ts applies it
+// everywhere the lesson is shown or checked.
+import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin-auth";
 import sql from "@/lib/db";
-import type { Slide } from "@/lib/lesson-types";
+import { isAdmin } from "@/lib/admin-auth";
+import { isKnownLessonId, isMissingTable } from "@/lib/lessons";
+import type { Slide, SlideType } from "@/lib/lesson-types";
+
+const SLIDE_TYPES: SlideType[] = ["overview", "explanation", "video", "mcq", "completion"];
+const MAX_BYTES = 500_000;
+
+const MIGRATION_HINT =
+  "The lesson_overrides table is missing. Run migrations/lesson-overrides.sql in the Neon SQL editor, then save again.";
+
+// Returns a message for the admin, or null if the slides are usable.
+function checkSlides(slides: unknown): string | null {
+  if (!Array.isArray(slides) || slides.length === 0) return "A lesson needs at least one slide.";
+  if (slides.length > 100) return "A lesson can have at most 100 slides.";
+  const ids = new Set<string>();
+  for (const [i, s] of slides.entries()) {
+    const n = i + 1;
+    if (!s || typeof s !== "object") return `Slide ${n} is invalid.`;
+    const { id, type } = s as { id?: unknown; type?: unknown };
+    if (typeof id !== "string" || !id.trim()) return `Slide ${n} has no id.`;
+    if (ids.has(id)) return `Two slides share the id "${id}".`;
+    ids.add(id);
+    if (!SLIDE_TYPES.includes(type as SlideType)) return `Slide ${n} has an unknown type.`;
+    if (type === "mcq") {
+      const opts = (s as { options?: unknown }).options;
+      if (!Array.isArray(opts) || opts.length < 2) return `Question on slide ${n} needs at least two options.`;
+      const optIds = new Set(opts.map((o) => (o as { id?: unknown })?.id));
+      if (optIds.size !== opts.length || [...optIds].some((x) => typeof x !== "string" || !x)) {
+        return `Options on slide ${n} need unique ids.`;
+      }
+      if (!opts.some((o) => (o as { isCorrect?: unknown })?.isCorrect === true)) {
+        return `Question on slide ${n} needs a correct answer.`;
+      }
+    }
+  }
+  return null;
+}
+
+async function adminId(): Promise<string | null> {
+  const { userId } = await auth();
+  return userId && (await isAdmin()) ? userId : null;
+}
 
 export async function POST(request: Request) {
   try {
-    await requireAdmin();
+    const userId = await adminId();
+    if (!userId) return NextResponse.json({ error: "Admins only. Please sign in again." }, { status: 403 });
+
     const { lessonId, title, xpReward, slides } = await request.json();
+    if (typeof lessonId !== "string" || !isKnownLessonId(lessonId)) {
+      return NextResponse.json({ error: "Unknown lesson id." }, { status: 400 });
+    }
+    if (typeof title !== "string" || !title.trim()) {
+      return NextResponse.json({ error: "The lesson needs a title." }, { status: 400 });
+    }
+    const xp = Number(xpReward);
+    if (!Number.isInteger(xp) || xp < 0 || xp > 10_000) {
+      return NextResponse.json({ error: "XP reward must be a whole number." }, { status: 400 });
+    }
+    const problem = checkSlides(slides);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
-    if (!lessonId || !Array.isArray(slides)) {
-      return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    // Order always follows position in the list.
+    const ordered = (slides as Slide[]).map((s, i) => ({ ...s, order: i + 1 }));
+    const json = JSON.stringify(ordered);
+    if (json.length > MAX_BYTES) {
+      return NextResponse.json({ error: "This lesson is too large to save." }, { status: 400 });
     }
 
-    // Delete existing slides for this lesson, then re-insert
-    await sql`DELETE FROM lesson_slides WHERE lesson_id = ${lessonId}`;
+    await sql`
+      INSERT INTO lesson_overrides (lesson_id, title, xp_reward, slides, updated_by, updated_at)
+      VALUES (${lessonId}, ${title.trim()}, ${xp}, ${json}::jsonb, ${userId}, NOW())
+      ON CONFLICT (lesson_id) DO UPDATE SET
+        title      = EXCLUDED.title,
+        xp_reward  = EXCLUDED.xp_reward,
+        slides     = EXCLUDED.slides,
+        updated_by = EXCLUDED.updated_by,
+        updated_at = NOW()
+    `;
 
-    for (const slide of slides as Slide[]) {
-      await sql`
-        INSERT INTO lesson_slides (
-          lesson_id, slide_order, slide_type,
-          heading, body, image_emoji, video_url, video_title,
-          duration, source_credit,
-          question, is_role_play, role_context, mcq_options, explanation,
-          xp_earned, badge_id, badge_name, badge_icon,
-          lesson_title, goal, bullet_points,
-          is_published
-        ) VALUES (
-          ${lessonId},
-          ${slide.order},
-          ${slide.type},
-          ${(slide as any).heading        ?? null},
-          ${(slide as any).body           ?? null},
-          ${(slide as any).imageEmoji     ?? null},
-          ${(slide as any).videoUrl       ?? null},
-          ${(slide as any).title          ?? null},
-          ${(slide as any).duration       ?? null},
-          ${(slide as any).sourceCredit   ?? null},
-          ${(slide as any).question       ?? null},
-          ${(slide as any).isRolePlay     ?? false},
-          ${(slide as any).roleContext    ?? null},
-          ${(slide as any).options
-            ? JSON.stringify((slide as any).options)
-            : null},
-          ${(slide as any).explanation    ?? null},
-          ${(slide as any).xpEarned       ?? null},
-          ${(slide as any).badgeId        ?? null},
-          ${(slide as any).badgeName      ?? null},
-          ${(slide as any).badgeIcon      ?? null},
-          ${(slide as any).lessonTitle    ?? null},
-          ${(slide as any).goal           ?? null},
-          ${(slide as any).bulletPoints
-            ? JSON.stringify((slide as any).bulletPoints)
-            : null},
-          true
-        )
-      `;
-    }
-
-    return NextResponse.json({ success: true, slidessaved: slides.length });
-
+    return NextResponse.json({ success: true, slidesSaved: ordered.length });
   } catch (err) {
-    console.error("[admin/lessons] error:", err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    if (isMissingTable(err)) return NextResponse.json({ error: MIGRATION_HINT }, { status: 500 });
+    console.error("[admin/lessons] save error:", err);
+    return NextResponse.json({ error: "Server error while saving. Please try again." }, { status: 500 });
+  }
+}
+
+// Discard the edits and go back to the built-in lesson content.
+export async function DELETE(request: Request) {
+  try {
+    if (!(await adminId())) return NextResponse.json({ error: "Admins only." }, { status: 403 });
+    const lessonId = new URL(request.url).searchParams.get("lessonId");
+    if (!lessonId) return NextResponse.json({ error: "Missing lesson id." }, { status: 400 });
+    await sql`DELETE FROM lesson_overrides WHERE lesson_id = ${lessonId}`;
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    if (isMissingTable(err)) return NextResponse.json({ success: true });
+    console.error("[admin/lessons] reset error:", err);
+    return NextResponse.json({ error: "Server error. Please try again." }, { status: 500 });
   }
 }
