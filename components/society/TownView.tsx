@@ -70,11 +70,26 @@ export default function TownView({ ownedItems }: Props) {
       ) : (
         <>
           {/* Sky backdrop behind a transparent canvas */}
-          <div className="relative h-[380px] sm:h-[440px] bg-[radial-gradient(ellipse_at_50%_20%,#f0f9ff_0%,#bfe3ff_55%,#93c5fd_100%)]">
+          {/* Colourful sky behind the transparent 3D canvas */}
+          <div className="relative h-[380px] sm:h-[440px] overflow-hidden
+                          bg-[linear-gradient(180deg,#3b82f6_0%,#60a5fa_22%,#a78bfa_48%,#f0abfc_70%,#fed7aa_88%,#fef3c7_100%)]">
+            {/* sun glow */}
+            <div aria-hidden className="pointer-events-none absolute -top-16 -right-12 h-64 w-64 rounded-full
+                                        bg-[radial-gradient(circle,#fff7cc_0%,#fde68a_30%,rgba(253,186,116,0.45)_55%,transparent_72%)]" />
+            {/* soft rainbow */}
+            <div aria-hidden className="pointer-events-none absolute inset-x-[-20%] bottom-[-55%] h-[130%] opacity-60
+                                        bg-[radial-gradient(circle_at_50%_100%,transparent_54%,#f87171_55%,#fb923c_57%,#facc15_59%,#4ade80_61%,#38bdf8_63%,#818cf8_65%,#c084fc_67%,transparent_69%)]" />
+            {/* distant pastel hills */}
+            <svg aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] w-full"
+                 viewBox="0 0 400 100" preserveAspectRatio="none">
+              <path d="M0 62 Q50 30 110 55 T220 48 T330 40 T400 52 V100 H0Z" fill="#c4b5fd" opacity="0.75" />
+              <path d="M0 78 Q70 50 140 72 T270 66 T400 70 V100 H0Z" fill="#86efac" opacity="0.85" />
+              <path d="M0 90 Q90 74 190 88 T400 84 V100 H0Z" fill="#4ade80" />
+            </svg>
             <Town3D ownedItems={ownedItems} onUnsupported={onUnsupported} />
             {items.length === 0 && (
               <p className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 w-[85%] text-center
-                            text-xs font-semibold text-ink-soft bg-white/80 backdrop-blur rounded-full px-3 py-1.5 shadow-sm">
+                            text-xs font-semibold text-ink-soft bg-white/85 backdrop-blur rounded-full px-3 py-1.5 shadow-sm">
                 An empty island! Build something from the catalog to start your town.
               </p>
             )}

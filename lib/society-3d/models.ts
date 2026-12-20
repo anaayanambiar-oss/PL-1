@@ -103,7 +103,7 @@ function signTex(text: string, bg: string, fg: string) {
     c.fillText(text, 256, 68, 480);
   }));
 }
-function stripeTex(a: string, b: string) {
+export function stripeTex(a: string, b: string) {
   return cachedTex(`stripe:${a}:${b}`, () => canvasTex(128, 32, (c) => {
     for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? b : a; c.fillRect(i * 16, 0, 16, 32); }
   }));

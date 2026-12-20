@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
-  buildClouds, buildIsland, buildPlot, buildRoads, disposeGeometries, emptySlots, placeItem,
+  buildBalloons, buildClouds, buildIsland, buildPlot, buildRoads, disposeGeometries, emptySlots, placeItem,
 } from "@/lib/society-3d/town";
 import { getItem } from "@/lib/society-config";
 import type { Tick } from "@/lib/society-3d/models";
@@ -67,9 +67,9 @@ export default function Town3D({ ownedItems, onUnsupported }: Props) {
     const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envRT.texture;
     scene.environmentIntensity = 0.35;
-    scene.fog = new THREE.Fog("#dbeafe", 30, 60);
+    scene.fog = new THREE.Fog("#fbcfe8", 34, 70);
 
-    scene.add(new THREE.HemisphereLight("#d6ecff", "#8f7d5c", 1.25));
+    scene.add(new THREE.HemisphereLight("#cfe4ff", "#a38a5c", 1.3));
     const sun = new THREE.DirectionalLight("#fff0d6", 2.8);
     sun.position.set(9, 16, 7);
     sun.castShadow = true;
@@ -102,10 +102,12 @@ export default function Town3D({ ownedItems, onUnsupported }: Props) {
     scene.add(plots);
     const clouds = buildClouds();
     scene.add(clouds.group);
+    const balloons = buildBalloons();
+    scene.add(balloons.group);
 
     const engine: Engine = {
       renderer, scene, camera, controls, items: new Map(), roads: null, plots,
-      pops: [], ticks: new Set([clouds.tick]), reduced,
+      pops: [], ticks: new Set([clouds.tick, balloons.tick]), reduced,
     };
     engineRef.current = engine;
 
@@ -139,6 +141,7 @@ export default function Town3D({ ownedItems, onUnsupported }: Props) {
         return k < 1;
       });
       controls.update();
+      balloons.face(Math.atan2(camera.position.x, camera.position.z));
       renderer.render(scene, camera);
     };
     const io = new IntersectionObserver(([e]) => {

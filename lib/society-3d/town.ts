@@ -3,7 +3,7 @@
 // districts of building plots. Every catalog item has a fixed plot, so the
 // town fills in like a planned city as the student builds.
 import * as THREE from "three";
-import { buildItemModel, car as buildCar, lamp, mat, tree, disposeGeometries, type Tick } from "./models";
+import { buildItemModel, car as buildCar, lamp, mat, stripeTex, tree, disposeGeometries, type Tick } from "./models";
 
 export const HALF = 6.3;        // island half-size
 const ROAD = 0.55;              // road half-width
@@ -87,6 +87,20 @@ export function buildIsland(): THREE.Group {
       t.position.set(x + (rand() - 0.5) * 0.15, 0, z + (rand() - 0.5) * 0.15);
       t.rotation.y = rand() * Math.PI * 2;
       g.add(t);
+    }
+  }
+  // Colourful flower patches scattered over the open grass.
+  const petals = ["#f43f5e", "#f59e0b", "#a855f7", "#ec4899", "#facc15", "#ffffff", "#38bdf8"];
+  for (let i = 0; i < 22; i++) {
+    const along = (rand() - 0.5) * (HALF * 2 - 1.2);
+    const edge = HALF - 0.75 - rand() * 0.25;
+    const side = Math.floor(rand() * 4);
+    const [cx, cz] = [[along, -edge], [along, edge], [-edge, along], [edge, along]][side];
+    if (Math.abs(along) < ROAD + WALK + 0.4) continue;
+    const color = mat(petals[Math.floor(rand() * petals.length)], { r: 0.6 });
+    for (let k = 0; k < 5; k++) {
+      addMesh(g, new THREE.SphereGeometry(0.055, 8, 6), color,
+        cx + (rand() - 0.5) * 0.35, 0.06, cz + (rand() - 0.5) * 0.35);
     }
   }
   for (const s of GROVES) {
@@ -259,6 +273,58 @@ export function buildClouds(): { group: THREE.Group; tick: Tick } {
       }
     },
   };
+}
+
+/**
+ * Striped hot-air balloons drifting behind the island. The group's local +z
+ * is meant to point at the camera (call `face(azimuth)` each frame), and the
+ * balloons stay at negative z, so they always fill the background and never
+ * hide the town.
+ */
+export function buildBalloons(): { group: THREE.Group; tick: Tick; face: (azimuth: number) => void } {
+  const g = new THREE.Group();
+  const looks: [string, string][] = [
+    ["#ef4444", "#facc15"], ["#8b5cf6", "#f0abfc"], ["#0ea5e9", "#ffffff"], ["#f97316", "#22c55e"],
+  ];
+  const basket = mat("#9a6a3a", { r: 0.9 });
+  const rope = mat("#5b4636", { r: 0.9 });
+  const balloons = looks.map(([a, b], i) => {
+    const bal = new THREE.Group();
+    const env = new THREE.Mesh(new THREE.SphereGeometry(0.7, 24, 16),
+      new THREE.MeshStandardMaterial({ map: stripeTex(a, b), roughness: 0.55 }));
+    env.scale.set(1, 1.18, 1);
+    env.position.y = 1.25;
+    env.castShadow = true;
+    bal.add(env);
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.25, 16), mat(a, { r: 0.6 }));
+    skirt.position.y = 0.42;
+    bal.add(skirt);
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.24), basket);
+    bk.castShadow = true;
+    bal.add(bk);
+    for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [0.1, 0.1], [-0.1, 0.1]]) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.3, 0.012), rope);
+      r.position.set(x * 1.2, 0.24, z * 1.2);
+      bal.add(r);
+    }
+    bal.scale.setScalar(0.85);
+    const spots = [[-9.5, -6, 1.2], [-3.5, -10, 2.2], [4, -10, 1.4], [8.5, -5, 0.8]];
+    const [x, z, y] = spots[i];
+    bal.userData = { x, z, y, phase: i * 1.7 };
+    g.add(bal);
+    return bal;
+  });
+  const place = (t: number) => {
+    for (const b of balloons) {
+      const u = b.userData;
+      b.position.set(u.x + Math.sin(t * 0.15 + u.phase) * 1.2,
+                     u.y + Math.sin(t * 0.6 + u.phase) * 0.35,
+                     u.z);
+      b.rotation.y = t * 0.1 + u.phase;
+    }
+  };
+  place(0);
+  return { group: g, tick: place, face: (azimuth) => { g.rotation.y = azimuth; } };
 }
 
 export { disposeGeometries };
